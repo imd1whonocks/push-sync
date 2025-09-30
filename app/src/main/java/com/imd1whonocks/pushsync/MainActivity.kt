@@ -2,12 +2,11 @@ package com.imd1whonocks.pushsync
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-
+import android.provider.Settings
+import android.content.Intent
+import android.content.Context
+import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.imd1whonocks.pushsync.ui.theme.MyAppTheme // Import your theme
 
 class MainActivity : ComponentActivity() {
+    private val TAG = "MainActivity"
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -48,10 +48,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleSenderFlow() {
-        // TODO: Implement logic to check/request Notification Access permission,
-        // and then navigate to the Sender Setup Screen.
-
         println("Sender Flow Initiated!")
+        if (isNotificationListenerEnabled()) {
+            // Permission granted! Start the notification listening service
+            println("Sender Flow: Permission already granted. Starting service...")
+            startNotificationService()
+
+            // TODO: Navigate to the main Sender screen here (e.g., a screen to select which apps to track)
+        } else {
+            // Permission NOT granted. Show the UI to ask the user.
+            println("Sender Flow: Permission NOT granted. Showing guidance screen.")
+
+            // For a simple MVP, we will directly launch the settings from the button click logic.
+            // In a real app, you would navigate to the NotificationAccessScreen composable first.
+            openNotificationSettings(this)
+        }
     }
 
     private fun handleReceiverFlow() {
@@ -59,6 +70,32 @@ class MainActivity : ComponentActivity() {
         // and then navigate to the Receiver Pairing Screen (to input the key/ID).
 
         println("Receiver Flow Initiated!")
+    }
+
+    private fun isNotificationListenerEnabled(): Boolean {
+        // This function checks if our app is an enabled notification listener
+        val packageName = packageName
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return flat?.contains(packageName) == true
+    }
+
+    private fun openNotificationSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        context.startActivity(intent)
+    }
+
+    private fun startNotificationService() {
+        // This will start the service that listens for notifications
+        val serviceIntent = Intent(this, NotificationListener::class.java)
+        try {
+            // This gives the service a brief time (5 seconds) to call startForeground()
+            ContextCompat.startForegroundService(this, serviceIntent)
+
+            Log.d(TAG, "Notification Listener Foreground Service start initiated.")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting Foreground Service: ${e.message}")
+            // Handle scenario where app is restricted from starting foreground service
+        }
     }
 }
 
