@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.google.firebase.messaging.FirebaseMessaging
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,23 @@ class MainActivity : ComponentActivity() {
         // and then navigate to the Receiver Pairing Screen (to input the key/ID).
 
         println("Receiver Flow Initiated!")
+
+
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+            if (!task.isSuccessful) {
+                Log.w(TAG, "Fetching FCM registration token failed", task.exception)
+                return@addOnCompleteListener
+            }
+
+            // Get new FCM registration token
+            val token = task.result
+            Log.i(TAG, "FCM Token acquired: $token")
+
+            // TODO: Navigate to the Receiver Pairing Screen, passing this token
+            // so the user can pair it with a code and send it to your server.
+            // For now, we'll just log it.
+            // navigateToReceiverPairingScreen(token)
+        }
     }
 
     private fun isNotificationListenerEnabled(): Boolean {
