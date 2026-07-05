@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application
+        android:name=".AppApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -51,4 +52,10 @@
     <uses-permission
         android:name="com.imd1whonocks.pushsync.LISTEN_TO_NOTIFICATIONS_FOREGROUND"
         android:protectionLevel="normal" />
+    <!-- Permission for the Foreground Service itself -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Specific permission for the Data Sync type (Required since Android 14+) -->
+    <!-- Required for creating the notification channel (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

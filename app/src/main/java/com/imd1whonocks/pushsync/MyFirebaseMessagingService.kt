@@ -15,15 +15,16 @@ class MyFirebaseMessagingService: FirebaseMessagingService() {
     // Called when a message is received while the app is in the foreground,
     // or for data payloads (which your notifications will be)
     override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+
         if (message.data.isNotEmpty()) {
             Log.d(TAG, "Message data payload: ${message.data}")
 
-            // TODO: Extract the notification data (title, text, app)
-            val notificationTitle = message.data["title"]
-            val notificationText = message.data["content"]
+            val notificationTitle = message.data["title"] ?: ""
+            val notificationText = message.data["content"] ?: ""
+            val packageName = message.data["appPackage"] ?: ""
 
-            // TODO: Display the received notification to the user
-            showReceivedNotification(notificationTitle, notificationText)
+            showReceivedNotification(notificationTitle, notificationText, packageName)
         }
     }
 
@@ -31,7 +32,7 @@ class MyFirebaseMessagingService: FirebaseMessagingService() {
         Log.d(TAG, "Token needs to be sent to your server for storage: $token")
     }
 
-    private fun showReceivedNotification(title: String?, text: String?) {
+    private fun showReceivedNotification(title: String, text: String, packageName: String) {
         Log.i(TAG, "DISPLAYING RECEIVED NOTIFICATION: Title='$title', Text='$text'")
     }
 }

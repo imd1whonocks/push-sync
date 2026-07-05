@@ -3,17 +3,29 @@ package com.imd1whonocks.pushsync
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import android.util.Log
+import androidx.core.app.ServiceCompat
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import android.content.pm.ServiceInfo
 
+@AndroidEntryPoint
 class NotificationListener: NotificationListenerService() {
     private val TAG = "NotifListener"
     private val NOTIFICATION_ID = 101
     private val CHANNEL_ID = "notification_relay_channel"
     private val CHANNEL_NAME = "Notification Relay Service"
+
+    @Inject lateinit var handler: NotificationHandler
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // List of apps we want to track (e.g., WhatsApp, Telegram, etc.)
     private val TARGET_PACKAGES = setOf(
@@ -27,13 +39,31 @@ class NotificationListener: NotificationListenerService() {
         super.onCreate()
 
         // 1. Create the Notification and its Channel
-        val notification = createForegroundNotification()
+        // val notification = createForegroundNotification()
 
         // 2. IMPORTANT: Call startForeground to elevate the service's status
-        startForeground(NOTIFICATION_ID, notification)
+        startForegroundService()
+        // startForeground(NOTIFICATION_ID, notification)
 
         Log.i(TAG, "Notification Listener Foreground Service created and running.")
     }
+
+    private fun startForegroundService() {
+        val notification = createForegroundNotification()
+
+        // Android 16/14+ requires passing the foregroundServiceType here
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start foreground service: ${e.message}")
+        }
+    }
+
 
     private fun createForegroundNotification(): Notification {
         val channel = NotificationChannel(
@@ -41,7 +71,7 @@ class NotificationListener: NotificationListenerService() {
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_LOW // Use IMPORTANCE_LOW to minimize distraction
         )
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(channel)
 
         // Build the actual notification
@@ -61,10 +91,6 @@ class NotificationListener: NotificationListenerService() {
         val notificationTitle = sbn?.notification?.extras?.getString("android.title")
         val notificationText = sbn?.notification?.extras?.getString("android.text")
 
-//        Log.i(TAG, "Notification Captured:")
-//        Log.i(TAG, "  App: $packageName")
-//        Log.i(TAG, "  Title: $notificationTitle")
-//        Log.i(TAG, "  Text: $notificationText")
 
         // 1. Filter for the apps you care about
         if (packageName in TARGET_PACKAGES) {
@@ -84,32 +110,51 @@ class NotificationListener: NotificationListenerService() {
 
     private fun sendNotificationToServer(
         packageName: String?,
-        title: String?,
-        text: String?
+        title: String,
+        text: String
     ) {
-        // TODO: Use a networking library (like Ktor or Retrofit) to send an HTTP request.
-        // Request structure:
-        // URL: Your Firebase Function / Edge Worker URL
-        // Method: POST
-        // Body (JSON):
-        // {
-        //     "sender_id": "Device1_Unique_ID",
-        //     "receiver_id": "Device2_Pairing_ID",
-        //     "app_package": packageName,
-        //     "title": title,
-        //     "content": text
-        // }
-        Log.d(TAG, "Attempting to send notification data to server...")
-        Log.i(TAG, "  App: $packageName")
-        Log.i(TAG, "  Title: $title")
-        Log.i(TAG, "  Text: $text")
-
-        // Since we don't have the server URL yet, this is a placeholder.
+        serviceScope.launch {
+            handler.handleNotification(packageName, title, text)
+        }
     }
 
     override fun onDestroy() {
         stopForeground(STOP_FOREGROUND_REMOVE) // Remove the notification
         super.onDestroy()
         Log.i(TAG, "Notification Listener Service destroyed.")
+    }
+}
+
+class NotificationHandler @Inject constructor(
+    private val apiService: RelayApiService,
+    private val dataStore: AppDataStore
+) {
+    suspend fun handleNotification(
+        packageName: String?,
+        title: String,
+        text: String
+    ) {
+        // All your logic from onNotificationPosted goes here, using the safe dependencies
+        val pairingId = dataStore.getPairingId()
+        val senderDeviceId = dataStore.getDeviceId()
+
+        if (pairingId == null || senderDeviceId == null) return
+        val notificationData = mapOf(
+            "title" to title,
+            "content" to text,
+            "appPackage" to packageName
+        )
+
+        val request = RelayNotificationRequest(
+            senderDeviceId = senderDeviceId,
+            pairingId = pairingId,
+            notificationData = notificationData
+        )
+
+        try {
+            apiService.relayNotification(request)
+        } catch (e: Exception) {
+            // Log and handle network failure
+        }
     }
 }
